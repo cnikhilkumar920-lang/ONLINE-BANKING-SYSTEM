@@ -1,331 +1,257 @@
-# 🏦 Online Banking System (SecureBank)
+# SecureBank — Online Banking System
 
-A desktop **Online Banking System** built with **Java Swing** and **MySQL (JDBC)**.
-Customers open accounts online, deposit, withdraw, transfer money and view statements.
-The bank admin approves or blocks accounts, monitors every transaction and credits monthly interest.
+A Java 17 desktop banking-system academic project built with Swing, JDBC and MySQL 8.0. Customers can register, deposit, withdraw, transfer funds and view statements. Administrators can approve/block accounts, review transactions and apply monthly savings interest.
 
-The code is organised in layers (UI → Service → DAO → Database) and demonstrates OOP,
-Collections & Generics, Multithreading & Synchronization, and JDBC with transactions.
+> **Academic simulation only.** This is not a production banking platform and must never be connected to real customer funds or credentials.
 
----
+## Review 2 submission checklist
 
-## 📋 Table of Contents
-- [Features](#-features)
-- [Tech Stack](#-tech-stack)
-- [Architecture](#-architecture)
-- [Project Structure](#-project-structure)
-- [Java Concepts Implemented (Rubric Mapping)](#-java-concepts-implemented-rubric-mapping)
-- [Requirements](#-requirements)
-- [Setup Guide](#-setup-guide)
-- [How to Run](#-how-to-run)
-- [Default Login](#-default-login)
-- [Usage Flow](#-usage-flow)
-- [Account Rules](#-account-rules)
-- [Database Schema](#-database-schema)
-- [Troubleshooting](#-troubleshooting)
-- [Known Limitations](#-known-limitations)
+- [x] Layered source folders for UI, service, DAO, models, utilities and database access
+- [x] Prepared statements and database transactions for money movements
+- [x] PBKDF2-HMAC-SHA256 password hashing with per-user random salts
+- [x] Database credentials removed from tracked source defaults
+- [x] Portable NetBeans Connector/J path (no developer-specific absolute Windows path)
+- [x] Reproducible password-hashing smoke test
+- [ ] Attach your final presentation PDF/PPT to the GUVI submission
+- [ ] Push the complete project to a public GitHub repository or grant reviewer access
+- [ ] Run the application and capture fresh screenshots from your own environment
+- [ ] Run database-backed concurrency tests and attach logs/results (instructions below)
 
----
+## Review 1 feedback — changes made
 
-## ✨ Features
+| Review 1 comment | Change in this revision | Evidence / remaining work |
+|---|---|---|
+| Improve code quality and reduce Service/DAO coupling | Service classes remain the business-operation layer; DAOs contain SQL and use prepared statements. Constructors can be extended for dependency injection in a future refactor. | **Partially addressed:** several Swing screens still instantiate DAOs directly. Full UI → Service → DAO enforcement is a follow-up, not claimed as complete. |
+| Strengthen automated testing and concurrency evidence | Added a dependency-free repeatable password utility smoke test and documented DB-backed concurrency test procedure. | Run the tests and save terminal output. Concurrency evidence requires a configured MySQL database and multiple clients. |
+| Remove hardcoded admin/database credentials | Removed DB user/password fallbacks from Java. Use environment variables or an ignored local `src/db.properties`. SQL script no longer creates a fixed DB login. | Admin demo account remains seeded for evaluation; change its password immediately after first login. |
+| Replace fast SHA-256 password hashing | New passwords use PBKDF2-HMAC-SHA256 (310,000 iterations, 256-bit output, unique 16-byte salt). Legacy SHA-256 records are verified once and upgraded at successful login. | Existing databases must run the schema migration (`ALTER TABLE users...`) before using the new hash format. |
+| Improve database connection security | No root-account fallback; missing credentials fail fast. Connection configuration is externalized. | `sslMode=DISABLED` is only for local MySQL development. Use verified TLS (`sslMode=VERIFY_IDENTITY`) with a trusted server certificate for remote deployments. |
+| Document simulated banking limitations | Added explicit limitations and non-production warning below. | No payment gateway, real settlement, KYC verification or regulatory controls are implemented. |
+
+## Technology stack
+
+- Java 17
+- Java Swing / AWT
+- MySQL 8.0
+- JDBC / MySQL Connector/J
+- Apache NetBeans + Ant
+
+## Architecture
+
+```text
+Swing UI
+  ↓ user actions / display
+Service layer
+  ↓ business rules, validation, transaction boundaries, locks
+DAO layer
+  ↓ parameterized SQL and row mapping
+DBConnection
+  ↓ JDBC
+MySQL: online_banking
+```
+
+The project is organized as follows:
+
+```text
+Online-Banking-System/
+├── online_banking_schema.sql
+├── README.md
+├── build.xml
+├── lib/                         # place mysql-connector-j.jar here
+├── nbproject/
+├── screenshots/
+└── src/
+    ├── db.properties.example    # copy to db.properties; do not commit secrets
+    └── online/banking/system/
+        ├── Main.java
+        ├── account/              # Account, SavingsAccount, CurrentAccount
+        ├── dao/                  # UserDAO, AccountDAO, TransactionDAO, ...
+        ├── db/                   # DBConnection singleton
+        ├── exception/
+        ├── model/
+        ├── service/              # BankingService, RegistrationService
+        ├── ui/                   # Swing screens
+        └── util/                 # PasswordUtil, validation, background tasks
+└── test/online/banking/system/util/PasswordUtilTest.java
+```
+
+## Main features
 
 ### Customer
-- **Open a new account online** (Savings or Current) with full KYC-style form and validation
-- Login with a hashed password (SHA-256 + salt)
-- Dashboard with live balance, account status and a live clock
-- **Deposit**, **Withdraw** (with quick-amount buttons)
-- **Fund Transfer** to any account, with beneficiary name verification
-- **Mini Statement** (last 10 transactions, printable)
-- **Transaction History** with type filter, search, colour-coded credits/debits and totals
-- View profile and update contact details
-- Change password
+- Register Savings or Current account
+- Login and view dashboard / account status
+- Deposit, withdraw and transfer funds
+- Verify beneficiary name before transfer
+- View mini statement and transaction history
+- Update profile and change password
 
-### Admin
-- Dashboard with live statistics (customers, pending approvals, total deposits, today's transactions)
-- **Manage Accounts**: approve new accounts, block / unblock, view full customer details, filter and search
-- **All Transactions** across the bank with filter and search
-- **Apply Monthly Interest** to all active savings accounts (runs in parallel, once per month)
-- Change password
+### Administrator
+- Dashboard statistics
+- Approve, block and unblock accounts
+- Review all transactions
+- Apply monthly interest to eligible savings accounts
+- Change administrator password
 
-### Safety
-- Every money movement is an atomic database transaction (commit / rollback)
-- Row locking (`SELECT … FOR UPDATE`) + Java per-account locks prevent double spending
-- Deadlock-free transfers (locks always taken in the same order)
-- All SQL uses `PreparedStatement` → protected against SQL injection
-- Clear error pop-ups for every problem
+### Technical features
+- OOP: inheritance, abstraction, encapsulation, interfaces, runtime polymorphism
+- Collections and Generics: List, Set, Map, Optional, generic DAO and utility methods
+- Multithreading: SwingWorker, ExecutorService, synchronization and concurrent collections
+- JDBC: PreparedStatement, ResultSet, commit/rollback and `SELECT ... FOR UPDATE`
+- Monetary values use `BigDecimal` and SQL `DECIMAL`, not floating-point types
 
----
+## Requirements
 
-## 📸 Screenshots
+1. JDK 17 or later
+2. MySQL Server 8.0 and MySQL Workbench
+3. Apache NetBeans (Ant project support)
+4. MySQL Connector/J compatible with your MySQL server
 
-| Login | Customer Dashboard |
-|---|---|
-| ![Login](screenshots/login.png) | ![Dashboard](screenshots/customer_dashboard.png) |
+## Setup
 
-| Open Account | Admin Dashboard |
-|---|---|
-| ![Open Account](screenshots/open_account.png) | ![Admin](screenshots/admin_dashboard.png) |
+### 1. Create the database
 
-| Transaction History | Manage Accounts |
-|---|---|
-| ![History](screenshots/transaction_history.png) | ![Manage](screenshots/manage_accounts.png) |
+1. Start the local MySQL service.
+2. Open `online_banking_schema.sql` in MySQL Workbench.
+3. Execute the script.
+4. For an existing installation, ensure the `users.password_hash` column is widened; the script includes this migration.
 
----
+The schema creates the `online_banking` database, tables and a demo admin. It does **not** create an application database user or a fixed database password.
 
-## 🛠 Tech Stack
+### 2. Create a least-privilege database user
 
-| Layer | Technology |
-|---|---|
-| Language | Java 17 |
-| GUI | Java Swing / AWT (custom-painted header, logo and splash with Java2D) |
-| Database | MySQL 8.0 |
-| Connectivity | JDBC + MySQL Connector/J |
-| IDE / Build | Apache NetBeans + Apache Ant |
+Run the following in MySQL as an administrator, replacing the placeholder with a strong local password:
 
----
-
-## 🏗 Architecture
-
-```
-┌──────────────────────────────────────────────┐
-│ UI layer  (ui package, Swing)                │  LoginFrame, CustomerDashboard, TransferFrame ...
-└──────────────────────┬───────────────────────┘
-                       │
-┌──────────────────────▼───────────────────────┐
-│ Service layer  (service package)             │  BankingService, RegistrationService
-│ business rules, locks, DB transactions       │  AccountLockManager, AccountNumberGenerator
-└──────────────────────┬───────────────────────┘
-                       │
-┌──────────────────────▼───────────────────────┐
-│ DAO layer  (dao package, GenericDAO<T,K>)    │  UserDAO, CustomerDAO, AccountDAO,
-│ every SQL statement lives here               │  TransactionDAO, ReportDAO
-└──────────────────────┬───────────────────────┘
-                       │ JDBC
-┌──────────────────────▼───────────────────────┐
-│ DBConnection (Singleton) → MySQL online_banking │
-└──────────────────────────────────────────────┘
+```sql
+CREATE USER 'bankuser'@'localhost' IDENTIFIED BY 'CHANGE_THIS_PASSWORD';
+GRANT SELECT, INSERT, UPDATE, DELETE ON online_banking.* TO 'bankuser'@'localhost';
+FLUSH PRIVILEGES;
 ```
 
----
+Do not connect the application as MySQL `root`.
 
-## 📁 Project Structure
+### 3. Configure credentials
 
-```
-Online-Banking-System/
-├── online_banking_schema.sql          # creates database, tables, admin and DB user
-├── README.md
-├── build.xml, manifest.mf, nbproject/ # NetBeans / Ant project files
-└── src/
-    ├── db.properties                  # database URL, user, password
-    └── online/banking/system/
-        ├── Main.java                  # entry point
-        ├── model/        Person (abstract), Admin, Customer, Transaction, AccountSummary,
-        │                 DashboardStats, enums: Role, AccountType, AccountStatus, TransactionType
-        ├── account/      Account (abstract), SavingsAccount, CurrentAccount,
-        │                 InterestBearing (interface), AccountFactory
-        ├── exception/    BankException + 6 custom exceptions
-        ├── db/           DBConnection (Singleton, synchronized)
-        ├── dao/          GenericDAO<T,K> (interface), UserDAO, CustomerDAO, AccountDAO,
-        │                 TransactionDAO, ReportDAO
-        ├── service/      BankingService, RegistrationService, AccountLockManager,
-        │                 AccountNumberGenerator, TransactionWork<T> (generic functional interface)
-        ├── util/         BackgroundTask (SwingWorker), TableModelBuilder, PasswordUtil,
-        │                 Validator, MoneyUtil, MessageUtil
-        └── ui/           BaseFrame (abstract), HeaderPanel, Logo, UITheme, BankCellRenderer,
-                          ClockLabel, SplashWindow, LoginFrame, RegisterFrame,
-                          CustomerDashboard, AmountTransactionFrame (abstract), DepositFrame,
-                          WithdrawFrame, TransferFrame, MiniStatementFrame,
-                          TransactionHistoryFrame, AllTransactionsFrame, ProfileFrame,
-                          ChangePasswordFrame, AdminDashboard, ManageAccountsFrame
-```
+Preferred for local development: copy `src/db.properties.example` to `src/db.properties`, then set your local values:
 
----
-
-## 🎯 Java Concepts Implemented (Rubric Mapping)
-
-### 1. OOP — Polymorphism, Inheritance, Exception Handling, Interfaces (10)
-
-| Concept | Where | What it shows |
-|---|---|---|
-| **Inheritance** | `Person` → `Admin`, `Customer` | shared id / username / name |
-| | `Account` → `SavingsAccount`, `CurrentAccount` | shared deposit / withdraw logic |
-| | `BaseFrame` → every screen | shared window setup and helper methods |
-| | `AmountTransactionFrame` → `DepositFrame`, `WithdrawFrame` | template-method pattern |
-| | `TransactionHistoryFrame` → `AllTransactionsFrame` | reuse by overriding only `fetch()` |
-| | `BankException` → 6 child exceptions | exception hierarchy |
-| **Abstraction** | `Person`, `Account`, `BaseFrame`, `AmountTransactionFrame` are `abstract` | abstract methods such as `getMinimumBalance()`, `perform()` |
-| **Runtime polymorphism** | `account.withdraw()` | Savings keeps ₹1,000 minimum; Current allows ₹10,000 overdraft — decided at runtime |
-| | `UserDAO.authenticate()` returns `Person` | Admin or Customer dashboard opens; `getWelcomeMessage()` differs |
-| | `ChangePasswordFrame(Person)` | one screen works for both roles |
-| | `BankCellRenderer`, `HeaderPanel.paintComponent()` | overriding Swing methods |
-| **Interfaces** | `InterestBearing` (only Savings implements it) | `instanceof InterestBearing` decides who earns interest |
-| | `GenericDAO<T,K>` with a **default method** | `TransactionDAO` inherits `update()` that forbids editing |
-| | `TransactionWork<T>` (`@FunctionalInterface`) | lambdas passed to `inTransaction()` |
-| | `ActionListener`, `Runnable`, `FocusListener` | Swing / thread interfaces |
-| **Exception handling** | `exception/` | `InsufficientFundsException` (stores requested/available), `AccountInactiveException`, `AccountNotFoundException`, `AuthenticationException`, `InvalidInputException`, `DatabaseException` |
-| | DAOs / services | try-with-resources, try-catch-finally, rollback in `catch`, multi-level catch, re-throwing, `throws` |
-| **Encapsulation** | all models | private fields, getters/setters, immutable `Transaction` |
-| **Enums** | `Role`, `AccountType`, `AccountStatus`, `TransactionType` | enums with fields, constructors and methods |
-
-### 2. Collections & Generics (6)
-
-| Concept | Where |
-|---|---|
-| `List` / `ArrayList` | every `findAll()` / `findByAccount()` |
-| `Set` / `HashSet` | `AccountNumberGenerator` uniqueness check |
-| `Map` / `TreeMap` | interest results sorted by account number |
-| `EnumMap<TransactionType, BigDecimal>` | per-type totals in Transaction History |
-| `ConcurrentHashMap` | `AccountLockManager`, parallel interest results |
-| `Optional<T>` | `findById()`, `findByCustomerId()`, `findHolderName()` |
-| Streams | filtering in `TransactionHistoryFrame`, `ManageAccountsFrame` |
-| Immutable `List.of(...)` | States and occupations in `RegisterFrame` |
-| **Generic interface** | `GenericDAO<T, K>` → `CustomerDAO<Customer,Integer>`, `AccountDAO<Account,String>`, `TransactionDAO<Transaction,Long>` |
-| **Generic functional interface** | `TransactionWork<T>` |
-| **Generic methods** | `BankingService.<T>inTransaction()`, `TableModelBuilder.<T>build()`, `BackgroundTask.<T>run()` |
-| Generic Swing | `JComboBox<Role>`, `JComboBox<AccountType>`, `SwingWorker<T,Void>` |
-
-### 3. Multithreading & Synchronization (4)
-
-| Concept | Where |
-|---|---|
-| `Thread` + `Runnable` | `SplashWindow` (progress bar), `ClockLabel` (daemon thread) |
-| `volatile` flag | `ClockLabel.running` — stops the clock thread safely |
-| `SwingWorker` background threads | `BackgroundTask` — every DB call from the UI runs off the UI thread |
-| `SwingUtilities.invokeLater` | UI updates from worker threads |
-| `ExecutorService` thread pool + `Future` | `BankingService.applyMonthlyInterest()` processes accounts in parallel |
-| `synchronized` method | `DBConnection.getInstance()` |
-| `static synchronized` method | `AccountNumberGenerator.generate()` |
-| `synchronized` block on per-account lock | deposit / withdraw / interest in `BankingService` |
-| **Nested locks with fixed ordering** | `transfer()` — prevents deadlock |
-| DB row locks | `SELECT … FOR UPDATE` in `AccountDAO.findByIdForUpdate()` |
-
-Tested: 20 threads withdrawing ₹1,000 each from ₹11,000 → exactly 10 succeed; 40 simultaneous opposite transfers → no deadlock, total money unchanged.
-
-### 4. Classes for Database Operations (7)
-- `db/DBConnection` — Singleton connection factory reading `db.properties`
-- `dao/GenericDAO<T,K>` — common contract (`add`, `findById`, `findAll`, `update`)
-- `UserDAO`, `CustomerDAO`, `AccountDAO`, `TransactionDAO`, `ReportDAO` — one class per table/report
-- `service/RegistrationService`, `service/BankingService` — multi-table business operations
-- Model classes map rows to objects; `AccountFactory` maps rows to the correct Account subclass
-
-### 5 & 6. JDBC — Connectivity and Implementation (3 + 3)
-- `DriverManager.getConnection()` with settings from `db.properties`
-- `PreparedStatement` everywhere (SQL-injection safe), `executeQuery` / `executeUpdate`, `ResultSet`
-- `Statement.RETURN_GENERATED_KEYS` to read the new `user_id`
-- **Transactions**: `setAutoCommit(false)`, `commit()`, `rollback()` — account opening writes 4 tables atomically
-- `SELECT … FOR UPDATE` row locking, `JOIN`, aggregate `COUNT/SUM`, `DECIMAL` money with `BigDecimal`
-- try-with-resources closes every `Connection`, `PreparedStatement` and `ResultSet`
-
----
-
-## 💻 Requirements
-
-| Software | Version |
-|---|---|
-| JDK | 17+ |
-| Apache NetBeans | latest |
-| MySQL Server + Workbench | 8.0 |
-| MySQL Connector/J | 8.0+ (Platform Independent JAR) |
-
----
-
-## ⚙️ Setup Guide
-
-### Step 1 — Create the database
-1. Open **MySQL Workbench** → connect to **Local instance MySQL80** (as root).
-2. **File → Open SQL Script** → select `online_banking_schema.sql`.
-3. Click **⚡ Execute**.
-4. Refresh **Schemas**: database `online_banking` with 4 tables — `users`, `customers`, `accounts`, `transactions`.
-
-The script also creates the default admin and the MySQL user `bankuser` / `bank123` that the app uses.
-
-### Step 2 — Check `src/db.properties`
 ```properties
-db.url=jdbc:mysql://localhost:3306/online_banking?useSSL=false&allowPublicKeyRetrieval=true
+db.url=jdbc:mysql://localhost:3306/online_banking?sslMode=DISABLED&allowPublicKeyRetrieval=true
 db.user=bankuser
-db.password=bank123
+db.password=YOUR_LOCAL_PASSWORD
 ```
-Only change this if you want to use a different MySQL account.
 
-### Step 3 — Open in NetBeans
-1. Extract the project, e.g. to `E:\Projects\Online-Banking-System`.
-2. **File → Open Project** → select the `Online-Banking-System` folder.
-3. The connector is expected at `D:\libs\mysql-connector-j-26.7.0.jar`.
-   If yours is elsewhere: right-click project → **Properties → Libraries** → remove the broken entry → **+ → Add JAR/Folder**.
-4. Main class is already set to `online.banking.system.Main`.
+`src/db.properties` is ignored by Git. Alternatively set environment variables `DB_URL`, `DB_USER` and `DB_PASSWORD`. Java system properties `db.url`, `db.user`, `db.password` are also supported. Never paste production credentials into source code or commit them.
 
----
+For remote databases, configure TLS and use `sslMode=VERIFY_IDENTITY` with a valid trusted certificate. The local `DISABLED` setting is not appropriate for network deployments.
 
-## ▶️ How to Run
-1. Make sure the **MySQL80** service is running (Windows → Services).
-2. Right-click the project → **Clean and Build** → wait for `BUILD SUCCESSFUL`.
-3. Press **F6** or click **▶ Run**.
-4. Splash screen → Login window.
+### 4. Add MySQL Connector/J
 
----
+Download the official MySQL Connector/J JAR and place it at:
 
-## 🔑 Default Login
+```text
+lib/mysql-connector-j.jar
+```
+
+The NetBeans project classpath points to this relative path. If you choose a different location, update `file.reference.mysql-connector-j.jar` in `nbproject/project.properties`.
+
+### 5. Open and run
+
+1. NetBeans → File → Open Project → select this project folder.
+2. Confirm JDK 17 is selected.
+3. Confirm Connector/J is present under `lib/`.
+4. Clean and Build.
+5. Run the project; `online.banking.system.Main` is the entry point.
+
+## Demo login
 
 | Role | Username | Password |
 |---|---|---|
 | Admin | `admin` | `admin123` |
 
-Customers create their own login from **Open New Account** on the login screen.
+This is a public academic demo credential seeded by the schema. Change it immediately after first login and do not reuse it elsewhere. Customer users register through **Open New Account**.
 
----
+## Usage flow
 
-## 🔄 Usage Flow
-1. Login screen → **Open New Account** → fill the form (age 18+, valid email, 10-digit mobile, 6-digit PIN) → note the account number.
-2. Login as **Admin** → **Manage Accounts** → select the new account → **Approve**.
-3. Logout → login as the **Customer** (Login As: Customer).
-4. **Deposit**, **Withdraw**, **Fund Transfer** (enter another account number → **Verify** → amount → **Transfer Now**).
-5. **Mini Statement** / **Transaction History** to see the records.
-6. As Admin, **Apply Monthly Interest** credits 4% p.a. (monthly) to active savings accounts — only once per month.
+1. Register a customer and select Savings or Current.
+2. Admin logs in and approves the pending account.
+3. Customer logs in and performs deposit/withdrawal/transfer.
+4. Review mini statement and transaction history.
+5. Admin can review all transactions and apply monthly interest.
 
----
+## Account rules
 
-## 📐 Account Rules
-
-| | Savings | Current |
-|---|---|---|
+| Rule | Savings | Current |
+|---|---:|---:|
 | Minimum opening deposit | ₹1,000 | ₹5,000 |
-| Minimum balance | ₹1,000 | none |
-| Overdraft | none | up to ₹10,000 (balance may go to −₹10,000) |
-| Interest | 4% p.a., credited monthly | none |
-| Max per transaction | ₹10,00,000 | ₹10,00,000 |
+| Minimum balance | ₹1,000 | None |
+| Overdraft | None | Up to ₹10,000 |
+| Interest | 4% p.a., credited monthly | None |
+| Maximum transaction | ₹10,00,000 | ₹10,00,000 |
 
----
+These are application-level academic rules, not actual bank product terms.
 
-## 🗄 Database Schema
+## Database tables
 
-| Table | Key columns |
+- `users`: login identity, password hash, salt and role
+- `customers`: customer profile and contact details
+- `accounts`: account type, balance and approval status
+- `transactions`: append-oriented transaction history
+
+Money amounts are represented with `DECIMAL(15,2)` in MySQL and `BigDecimal` in Java.
+
+## Testing and reproducible evidence
+
+### Password hashing smoke test (no database required)
+
+From the project root, compile and run:
+
+```bash
+mkdir -p build/test-classes
+javac -d build/test-classes src/online/banking/system/util/PasswordUtil.java test/online/banking/system/util/PasswordUtilTest.java
+java -cp build/test-classes online.banking.system.util.PasswordUtilTest
+```
+
+Expected output:
+
+```text
+PASS: PasswordUtilTest (6 checks)
+```
+
+The test checks unique salts, PBKDF2 format, correct-password acceptance, incorrect-password rejection, salt mismatch rejection and legacy-hash upgrade detection.
+
+### Database-backed concurrency evidence
+
+Run only against a disposable test database with test accounts and known balances:
+
+1. Create and approve two test accounts with sufficient balances.
+2. Record both balances and the combined total.
+3. Launch multiple independent application sessions / test clients that concurrently withdraw from the same account and transfer in opposite directions.
+4. Record every request result, final balances and transaction rows.
+5. Verify no account violates its configured balance/overdraft rule, each successful operation has matching ledger entries, and the total across accounts is conserved for transfers.
+6. Repeat the same test several times and attach the logs, database snapshot and test setup to the review submission.
+
+Do not claim a concurrency test passed until you have run it and retained its output. The source includes synchronized account locks and database row locking, but evidence must come from an actual run.
+
+## Troubleshooting
+
+| Problem | What to check |
 |---|---|
-| `users` | user_id (PK, auto), username (unique), password_hash, salt, role, full_name |
-| `customers` | customer_id (PK, FK → users), father_name, dob, gender, email, phone, address, city, state, pincode, occupation |
-| `accounts` | account_no (PK), customer_id (FK, unique), account_type, balance DECIMAL(15,2), status |
-| `transactions` | txn_id (PK, auto), account_no (FK), txn_type, amount, balance_after, description, txn_time |
+| Access denied | Confirm `DB_USER` / `DB_PASSWORD` or local `db.properties`; verify MySQL grants |
+| Communications link failure | Start MySQL and check `DB_URL` |
+| No suitable driver | Put Connector/J at `lib/mysql-connector-j.jar` and rebuild |
+| Unknown database | Execute `online_banking_schema.sql` |
+| Password column too short / data truncation | Run the schema migration to change `password_hash` to `VARCHAR(255)` |
+| Account is PENDING | Admin must approve it |
 
----
+## Known limitations and security scope
 
-## 🩺 Troubleshooting
+- Desktop, single-machine academic application; it is not deployed as a secure online banking service.
+- Deposits and withdrawals are simulated cash operations. There is no payment gateway, card network, cash settlement or real-money transfer.
+- No verified identity/KYC provider, AML monitoring, fraud detection, regulatory audit process, OTP/MFA or production-grade session management.
+- The seeded admin credential is intended only for initial demonstration and must be changed.
+- Local MySQL configuration disables TLS; remote deployment must use verified TLS and managed secrets.
+- Some Swing screens still call DAO classes directly. A complete dependency-inversion refactor should route every screen through service interfaces and inject DAO implementations.
+- Concurrency and integration claims must be backed by repeatable test runs in the target environment.
 
-| Pop-up message | Fix |
-|---|---|
-| *Could not connect … Access denied* | Run the full schema script (it creates `bankuser`), or fix `db.properties`, then **Clean and Build** |
-| *Could not connect … Communications link failure* | Start the **MySQL80** service |
-| *No suitable driver* | Add the Connector/J JAR in **Properties → Libraries** |
-| *Unknown database 'online_banking'* | Run `online_banking_schema.sql` |
-| *Account … is PENDING* | Admin must approve the account first |
-| *Insufficient funds …* | Expected — the message shows how much you can withdraw |
+## Academic use
 
----
-
-## ⚠️ Known Limitations
-- Single-machine desktop app; to share across computers, host MySQL online and change `db.url`.
-- One account per customer.
-- Deposits and withdrawals are simulated cash operations (no payment gateway).
-
----
-
-## 📄 License
-For educational and academic use.
+For educational and demonstration purposes only. Do not use this application to store real banking credentials, personal financial data or real funds.
